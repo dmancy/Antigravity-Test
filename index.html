@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gravitas — Interactive Orbital &amp; Particle Physics Playground</title>
+    <meta
+      name="description"
+      content="Explore orbital mechanics, gravity wells, vortex fields, and slingshot trajectories in an interactive real-time HTML5 particle physics sandbox."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090b0f'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='5.5' transform='rotate(-28 16 16)' fill='none' stroke='%23f4a93b' stroke-width='1.8'/%3E%3Ccircle cx='16' cy='16' r='3.2' fill='%23fff5e0'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="stage" aria-label="Interactive physics simulation canvas">
+      <canvas id="sim-canvas"></canvas>
+    </main>
+
+    <!-- Top-left Brand & Live Telemetry -->
+    <header class="hud-header">
+      <div class="brand-bar panel-surface">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <ellipse
+            cx="12"
+            cy="12"
+            rx="9.5"
+            ry="4.5"
+            transform="rotate(-28 12 12)"
+            stroke="currentColor"
+            stroke-width="1.6"
+          />
+          <circle cx="12" cy="12" r="2.7" fill="#f0ede6" />
+          <circle cx="19.6" cy="8.1" r="1.4" fill="currentColor" />
+        </svg>
+        <div class="brand-copy">
+          <h1 class="brand-title">Gravitas</h1>
+          <p class="brand-subtitle">Orbital &amp; Particle Physics Sandbox</p>
+        </div>
+      </div>
+
+      <div class="telemetry-strip panel-surface" aria-live="polite">
+        <div class="metric">
+          <span class="metric-label">Particles</span>
+          <span class="metric-value" id="stat-particles">0</span>
+        </div>
+        <span class="metric-divider" aria-hidden="true"></span>
+        <div class="metric">
+          <span class="metric-label">Wells</span>
+          <span class="metric-value" id="stat-wells">0</span>
+        </div>
+        <span class="metric-divider" aria-hidden="true"></span>
+        <div class="metric">
+          <span class="metric-label">FPS</span>
+          <span class="metric-value" id="stat-fps">60</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Top-right Inspector Drawer -->
+    <aside class="inspector-shell" aria-label="Simulation controls">
+      <div class="top-actions">
+        <button
+          type="button"
+          id="btn-help"
+          class="icon-pill-btn icon-only panel-surface"
+          aria-label="Keyboard shortcuts and tips"
+          title="Controls & Shortcuts (?)"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.7-2.5 2.1-2.5 3.6" />
+            <circle cx="12" cy="17.2" r="0.6" fill="currentColor" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          id="btn-toggle-inspector"
+          class="icon-pill-btn panel-surface"
+          aria-expanded="true"
+          aria-controls="inspector-panel"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="6" x2="20" y2="6" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="18" x2="20" y2="18" />
+            <circle cx="9" cy="6" r="2" fill="#0f1218" />
+            <circle cx="16" cy="12" r="2" fill="#0f1218" />
+            <circle cx="11" cy="18" r="2" fill="#0f1218" />
+          </svg>
+          <span>Controls</span>
+        </button>
+      </div>
+
+      <div id="inspector-panel" class="inspector-panel panel-surface">
+        <!-- Presets -->
+        <section class="inspector-section">
+          <h2 class="section-heading">Presets</h2>
+          <div class="preset-grid" role="group" aria-label="Physics presets">
+            <button type="button" class="preset-btn active" data-preset="binary" id="preset-binary">
+              Binary Stars
+            </button>
+            <button type="button" class="preset-btn" data-preset="galaxy" id="preset-galaxy">
+              Spiral Galaxy
+            </button>
+            <button type="button" class="preset-btn" data-preset="gauntlet" id="preset-gauntlet">
+              Slingshot Stream
+            </button>
+            <button type="button" class="preset-btn" data-preset="solar" id="preset-solar">
+              Solar Rings
+            </button>
+            <button type="button" class="preset-btn span-2" data-preset="drift" id="preset-drift">
+              Zero-G Ember Drift
+            </button>
+          </div>
+        </section>
+
+        <!-- Physics Parameters -->
+        <section class="inspector-section">
+          <h2 class="section-heading">Physics</h2>
+          <div class="control-stack">
+            <label class="slider-row" for="slider-gravity">
+              <div class="slider-meta">
+                <span class="slider-label">Gravity</span>
+                <span class="slider-value" id="val-gravity">1.05×</span>
+              </div>
+              <input id="slider-gravity" type="range" min="-1.5" max="3.0" step="0.05" value="1.05" />
+            </label>
+
+            <label class="slider-row" for="slider-damping">
+              <div class="slider-meta">
+                <span class="slider-label">Drag</span>
+                <span class="slider-value" id="val-damping">0.0006</span>
+              </div>
+              <input id="slider-damping" type="range" min="0" max="0.025" step="0.0005" value="0.0006" />
+            </label>
+
+            <label class="slider-row" for="slider-trails">
+              <div class="slider-meta">
+                <span class="slider-label">Trail Persistence</span>
+                <span class="slider-value" id="val-trails">89%</span>
+              </div>
+              <input id="slider-trails" type="range" min="0.55" max="0.96" step="0.01" value="0.89" />
+            </label>
+
+            <label class="slider-row" for="slider-timescale">
+              <div class="slider-meta">
+                <span class="slider-label">Time Scale</span>
+                <span class="slider-value" id="val-timescale">1.00×</span>
+              </div>
+              <input id="slider-timescale" type="range" min="0.1" max="2.0" step="0.05" value="1.0" />
+            </label>
+
+            <label class="slider-row" for="slider-burst">
+              <div class="slider-meta">
+                <span class="slider-label">Launch Cluster</span>
+                <span class="slider-value" id="val-burst">18</span>
+              </div>
+              <input id="slider-burst" type="range" min="1" max="60" step="1" value="18" />
+            </label>
+          </div>
+        </section>
+
+        <!-- Boundary Mode -->
+        <section class="inspector-section">
+          <h2 class="section-heading">Boundary</h2>
+          <div class="segmented" role="group" aria-label="Boundary behavior">
+            <button type="button" class="seg-btn active" data-boundary="bounce" id="bound-bounce">Bounce</button>
+            <button type="button" class="seg-btn" data-boundary="wrap" id="bound-wrap">Wrap</button>
+            <button type="button" class="seg-btn" data-boundary="open" id="bound-open">Open</button>
+          </div>
+        </section>
+
+        <!-- Color Palette -->
+        <section class="inspector-section">
+          <h2 class="section-heading">Color Palette</h2>
+          <div class="palette-grid" id="palette-grid" role="group" aria-label="Color palettes">
+            <!-- Populated cleanly from PALETTES in app.js -->
+          </div>
+        </section>
+
+        <!-- Visual Overlays -->
+        <section class="inspector-section">
+          <h2 class="section-heading">Display</h2>
+          <div class="toggle-list">
+            <label class="toggle-row" for="toggle-field">
+              <span>Gravity Vector Field</span>
+              <input id="toggle-field" type="checkbox" class="toggle-input" />
+            </label>
+            <label class="toggle-row" for="toggle-glow">
+              <span>Additive Luminance</span>
+              <input id="toggle-glow" type="checkbox" class="toggle-input" checked />
+            </label>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Bottom-center Floating Tool Dock -->
+    <nav class="dock-wrapper" aria-label="Interaction tools">
+      <p class="context-hint" id="context-hint">
+        Drag to launch · Drag well to move · Right-click well to delete
+      </p>
+
+      <div class="tool-dock panel-surface">
+        <div class="dock-group" role="group" aria-label="Canvas tools">
+          <button type="button" class="tool-btn active" data-tool="slingshot" id="tool-slingshot">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 19L19 5" />
+              <path d="M12 5h7v7" />
+            </svg>
+            <span>Launch</span>
+            <span class="keycap">1</span>
+          </button>
+
+          <button type="button" class="tool-btn" data-tool="brush" id="tool-brush">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="2.2" />
+              <circle cx="18" cy="7" r="1.4" />
+              <circle cx="7" cy="17" r="1.5" />
+              <circle cx="17" cy="16" r="1.1" />
+              <circle cx="7" cy="8" r="1.1" />
+            </svg>
+            <span>Stream</span>
+            <span class="keycap">2</span>
+          </button>
+
+          <button type="button" class="tool-btn" data-tool="attractor" id="tool-attractor">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <circle cx="12" cy="12" r="9" stroke-dasharray="3 3" />
+            </svg>
+            <span>Well</span>
+            <span class="keycap">3</span>
+          </button>
+
+          <button type="button" class="tool-btn" data-tool="repulsor" id="tool-repulsor">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+            </svg>
+            <span>Repulsor</span>
+            <span class="keycap">4</span>
+          </button>
+
+          <button type="button" class="tool-btn" data-tool="vortex" id="tool-vortex">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 12c2.5-2.5 6.5-1.5 7 2a7 7 0 0 1-13.5 2" />
+              <path d="M12 12c-2.5 2.5-6.5 1.5-7-2A7 7 0 0 1 18.5 8" />
+            </svg>
+            <span>Vortex</span>
+            <span class="keycap">5</span>
+          </button>
+
+          <button type="button" class="tool-btn" data-tool="shockwave" id="tool-shockwave">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <circle cx="12" cy="12" r="7.5" opacity="0.65" />
+              <circle cx="12" cy="12" r="10.5" opacity="0.3" />
+            </svg>
+            <span>Pulse</span>
+            <span class="keycap">6</span>
+          </button>
+        </div>
+
+        <span class="dock-sep" aria-hidden="true"></span>
+
+        <div class="dock-group" role="group" aria-label="Simulation actions">
+          <button type="button" class="tool-btn" id="btn-pause" title="Pause / Resume (Space)">
+            <svg id="icon-pause" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round">
+              <line x1="9" y1="6" x2="9" y2="18" />
+              <line x1="15" y1="6" x2="15" y2="18" />
+            </svg>
+            <span id="label-pause">Pause</span>
+          </button>
+
+          <button type="button" class="tool-btn" id="btn-burst" title="Spawn particle burst at center (B)">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round">
+              <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8" />
+            </svg>
+            <span>Burst</span>
+          </button>
+
+          <button type="button" class="tool-btn danger" id="btn-clear" title="Clear canvas (C)">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 7h14M10 11v6M14 11v6M8 7l1-2.5h6L16 7M7 7l.8 12.2a1.5 1.5 0 0 0 1.5 1.3h5.4a1.5 1.5 0 0 0 1.5-1.3L17 7" />
+            </svg>
+            <span>Clear</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Keyboard Shortcuts Modal -->
+    <div id="help-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="modal-card panel-surface">
+        <div class="modal-header">
+          <h2 class="modal-title" id="help-title">Controls &amp; Shortcuts</h2>
+          <button type="button" class="modal-close" id="btn-close-help" aria-label="Close help">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+        <ul class="shortcut-list">
+          <li class="shortcut-item">
+            <span>Switch tools (Launch, Stream, Well, Repulsor, Vortex, Pulse)</span>
+            <span class="shortcut-keys">1 – 6</span>
+          </li>
+          <li class="shortcut-item">
+            <span>Move an existing gravity well</span>
+            <span class="shortcut-keys">Drag well</span>
+          </li>
+          <li class="shortcut-item">
+            <span>Remove a gravity well</span>
+            <span class="shortcut-keys">Right-click</span>
+          </li>
+          <li class="shortcut-item">
+            <span>Size mass when placing a well</span>
+            <span class="shortcut-keys">Click &amp; drag</span>
+          </li>
+          <li class="shortcut-item">
+            <span>Pause / resume physics</span>
+            <span class="shortcut-keys">Space</span>
+          </li>
+          <li class="shortcut-item">
+            <span>Spawn radial particle burst</span>
+            <span class="shortcut-keys">B</span>
+          </li>
+          <li class="shortcut-item">
+            <span>Toggle gravity vector field</span>
+            <span class="shortcut-keys">F</span>
+          </li>
+          <li class="shortcut-item">
+            <span>Clear canvas</span>
+            <span class="shortcut-keys">C</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
